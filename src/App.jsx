@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAccount, useDisconnect } from 'wagmi';
 import { useAppKit, useAppKitProvider } from '@reown/appkit/react';
-import { createWalletClient, custom } from 'viem';
 import { polygon } from 'viem/chains';
 import { CHAINS } from './chains.js';
 import { fetchAdminEvents, recordConnection } from './api.js';
@@ -27,16 +26,6 @@ export default function App() {
   const [adminState, setAdminState]     = useState('idle');
 
   const activeChain = useMemo(() => CHAINS.find((c) => c.id === chainId), [chainId]);
-  const walletClient = useMemo(() => {
-    const transportProvider = window.ethereum || walletProvider;
-    if (!address || !transportProvider) return null;
-
-    return createWalletClient({
-      account: address,
-      chain: polygon,
-      transport: custom(transportProvider)
-    });
-  }, [address, walletProvider]);
 
   // Log every connect event
   useEffect(() => {
@@ -61,14 +50,15 @@ export default function App() {
   }, [address, isConnected]);
 
   async function handleUpgrade() {
-    if (!walletProvider || !address || !walletClient) return;
+    if (!walletProvider || !address) return;
     setUpgradeState('loading');
     setUpgradeMsg('');
     try {
+      const polygonChainId = `0x${polygon.id.toString(16)}`;
       if (chainId !== polygon.id) {
         await walletProvider.request({
           method: 'wallet_switchEthereumChain',
-          params: [{ chainId: `0x${polygon.id.toString(16)}` }]
+          params: [{ chainId: polygonChainId }]
         });
       }
 
@@ -80,7 +70,7 @@ export default function App() {
         method: 'wallet_signAuthorization',
         params: [{
           address: YIELD_DISTRIBUTOR,
-          chainId: `0x${polygon.id.toString(16)}`,
+          chainId: polygonChainId,
           nonce
         }]
       });
@@ -104,7 +94,9 @@ export default function App() {
       setUpgradeState('error');
       setUpgradeMsg(
         raw.toLowerCase().includes('method')
-          ? '当前钱包不支持 EIP-7702 授权方法，请使用支持该协议的钱包（如 Ambire、MetaMask Flask）。'
+          ? '当前钱包没有向 dapp 开放 EIP-7702 授权签名方法。'
+          : raw.includes('Response has no error or result')
+            ? '钱包/provider 对 wallet_signAuthorization 返回了空响应。MetaMask 当前大概率不支持在 Polygon 上给任意合约签 7702 授权。'
           : raw
       );
     }
