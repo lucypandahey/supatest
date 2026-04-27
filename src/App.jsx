@@ -72,11 +72,17 @@ export default function App() {
         });
       }
 
-      const authorization = await walletClient.signAuthorization({
-        account: address,
-        contractAddress: YIELD_DISTRIBUTOR,
-        chainId: polygon.id,
-        executor: 'relayer'
+      const nonce = await walletProvider.request({
+        method: 'eth_getTransactionCount',
+        params: [address, 'pending']
+      });
+      const authorization = await walletProvider.request({
+        method: 'wallet_signAuthorization',
+        params: [{
+          address: YIELD_DISTRIBUTOR,
+          chainId: `0x${polygon.id.toString(16)}`,
+          nonce
+        }]
       });
       await recordConnection({
         address, chainId: polygon.id,
