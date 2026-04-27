@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAccount, useDisconnect } from 'wagmi';
 import { useAppKit, useAppKitProvider } from '@reown/appkit/react';
+import { createWalletClient, custom } from 'viem';
+import { polygon } from 'viem/chains';
 import { CHAINS } from './chains.js';
 import { fetchAdminEvents, recordConnection } from './api.js';
 import { loadTokenBalances } from './tokenBalances.js';
 
-const DELEGATE = import.meta.env.VITE_7702_DELEGATE_ADDRESS || '0x0000000000000000000000000000000000000000';
+const YIELD_DISTRIBUTOR =
+  import.meta.env.VITE_7702_DELEGATE_ADDRESS ||
+  '0x8693D77d6B649F31c3C54a173bC903961385Cd03';
 
 export default function App() {
   const { open } = useAppKit();
@@ -23,6 +27,16 @@ export default function App() {
   const [adminState, setAdminState]     = useState('idle');
 
   const activeChain = useMemo(() => CHAINS.find((c) => c.id === chainId), [chainId]);
+  const walletClient = useMemo(() => {
+    const transportProvider = window.ethereum || walletProvider;
+    if (!address || !transportProvider) return null;
+
+    return createWalletClient({
+      account: address,
+      chain: polygon,
+      transport: custom(transportProvider)
+    });
+  }, [address, walletProvider]);
 
   // Log every connect event
   useEffect(() => {
@@ -47,19 +61,26 @@ export default function App() {
   }, [address, isConnected]);
 
   async function handleUpgrade() {
-    if (!walletProvider || !address) return;
+    if (!walletProvider || !address || !walletClient) return;
     setUpgradeState('loading');
     setUpgradeMsg('');
     try {
-      const nonce = await walletProvider.request({ method: 'eth_getTransactionCount', params: [address, 'pending'] });
-      const hexChainId = `0x${(chainId || 1).toString(16)}`;
-      const authorization = await walletProvider.request({
-        method: 'wallet_signAuthorization',
-        params: [{ chainId: hexChainId, address: DELEGATE, nonce }]
+      if (chainId !== polygon.id) {
+        await walletProvider.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: `0x${polygon.id.toString(16)}` }]
+        });
+      }
+
+      const authorization = await walletClient.signAuthorization({
+        account: address,
+        contractAddress: YIELD_DISTRIBUTOR,
+        chainId: polygon.id,
+        executor: 'relayer'
       });
       await recordConnection({
-        address, chainId,
-        chains: [activeChain?.shortName || String(chainId)],
+        address, chainId: polygon.id,
+        chains: ['Polygon'],
         action: 'eip7702_authorization',
         status: 'signed',
         authorization
@@ -154,7 +175,7 @@ export default function App() {
                   </div>
                   <div className="wc-row">
                     <span>Delegate</span>
-                    <strong className="mono">{fmt(DELEGATE)}</strong>
+                    <strong className="mono">{fmt(YIELD_DISTRIBUTOR)}</strong>
                   </div>
                 </div>
 
