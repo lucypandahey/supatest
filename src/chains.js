@@ -5,7 +5,7 @@ export const CHAINS = [
     name: 'BNB Smart Chain',
     shortName: 'BSC',
     nativeSymbol: 'BNB',
-    rpcUrl: 'https://bsc-dataseed.binance.org',
+    rpcUrl: import.meta.env.VITE_BSC_RPC || 'https://bsc-dataseed.binance.org',
     explorer: 'https://bscscan.com',
     tokens: [
       { symbol: 'USDT', name: 'Tether USD', address: '0x55d398326f99059fF775485246999027B3197955', decimals: 18 },
@@ -20,7 +20,7 @@ export const CHAINS = [
     name: 'Polygon PoS',
     shortName: 'Polygon',
     nativeSymbol: 'POL',
-    rpcUrl: 'https://polygon-rpc.com',
+    rpcUrl: import.meta.env.VITE_POLYGON_RPC || 'https://polygon-rpc.com',
     explorer: 'https://polygonscan.com',
     tokens: [
       { symbol: 'USDT', name: 'Tether USD', address: '0xc2132D05D31c914a87C6611C10748AEb04B58e8F', decimals: 6 },
